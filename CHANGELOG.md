@@ -11,3 +11,4 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - Add the per-run sandbox copy with overlay and `command` outcome checks with exit code, output tail and timeout (#12).
 - Add the tool-call sequence diff (missing, extra, reordered calls per candidate run against the most common baseline sequence) (#18).
 - Add zero-tolerance trace invariants (`never_edit`, `never_tool`, `tool_before_finish`, `max_tool_calls`) that record the offending event index, documented in `docs/invariants.md` (#13).
+- Add `churnbench run`: the baseline x candidate x N matrix on a bounded thread pool, one atomically written result per run under `runs/<id>/<side>/<task>/<n>.json`, resumable, adapter errors stored as error results, a budget guard stub; replays the packaged demo traces until live adapters land. Config paths now resolve relative to the config file (#14).

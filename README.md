@@ -4,7 +4,15 @@ Will your agent setup survive the next model? churnbench aims to re-run your cod
 skills and instruction files against two model versions and give a pass or fail verdict on the
 upgrade. That is the goal, not what it does today.
 
-Status: early scaffold. Nothing beyond `churnbench --version` works yet.
+Status: early. `churnbench run` runs the baseline x candidate matrix, but it replays the packaged
+demo traces (live adapters are not available yet) and there is no verdict command yet. Try it from
+a clone:
+
+```
+uv run churnbench run --config examples/churnbench.toml
+```
+
+Results land in `runs/<id>/<side>/<task>/<n>.json`; rerun the same command to resume.
 
 ## Develop
 
