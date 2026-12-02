@@ -5,14 +5,16 @@ skills and instruction files against two model versions and give a pass or fail 
 upgrade. That is the goal, not what it does today.
 
 Status: early. `churnbench run` runs the baseline x candidate matrix, but it replays the packaged
-demo traces (live adapters are not available yet) and there is no verdict command yet. Try it from
-a clone:
+demo traces (live adapters are not available yet). Try it from a clone:
 
 ```
 uv run churnbench run --config examples/churnbench.toml
+uv run churnbench compare runs/ledger-demo/baseline runs/ledger-demo/candidate
 ```
 
-Results land in `runs/<id>/<side>/<task>/<n>.json`; rerun the same command to resume.
+Results land in `runs/<id>/<side>/<task>/<n>.json`; rerun the same command to resume. `compare`
+prints the verdict and exits 0 pass, 1 regression, 2 inconclusive, 3 error
+(`docs/verdict.md`).
 
 ## Develop
 
