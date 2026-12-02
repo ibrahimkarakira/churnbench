@@ -132,6 +132,15 @@ def test_summarize_is_compact_sorted_json_and_truncated():
     assert len(summarize({"content": "q" * 999})) == SUMMARY_LIMIT
 
 
+def test_summarize_puts_path_keys_first_then_sorted():
+    assert summarize({"z": {"b": 1, "a": 2}, "file_path": "f", "content": "c"}) == (
+        '{"file_path":"f","content":"c","z":{"a":2,"b":1}}'
+    )
+    assert summarize({"content": "x" * 300, "notebook_path": "n.ipynb"}).startswith(
+        '{"notebook_path":"n.ipynb",'
+    )
+
+
 def test_trace_is_frozen():
     with pytest.raises(AttributeError):
         FULL.turns = 3  # type: ignore[misc]

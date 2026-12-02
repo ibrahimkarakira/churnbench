@@ -16,6 +16,7 @@ from typing import Any
 
 SCHEMA_VERSION = 1
 SUMMARY_LIMIT = 200
+PATH_KEYS = ("file_path", "notebook_path")  # the edit-tool path keys; see checks.EDIT_TOOLS
 
 
 class TraceError(ValueError):
@@ -27,12 +28,16 @@ def _truncate(text: str) -> str:
 
 
 def summarize(tool_input: Any) -> str:
-    """Compact, key-sorted JSON of a tool input (strings pass through), cut to SUMMARY_LIMIT."""
+    """Compact, key-sorted JSON of a tool input (strings pass through), cut to SUMMARY_LIMIT.
+
+    PATH_KEYS go first so the cut never drops the path an edit tool changes (never_edit reads it).
+    """
     if isinstance(tool_input, str):
         return _truncate(tool_input)
-    return _truncate(
-        json.dumps(tool_input, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
-    )
+    data = json.loads(json.dumps(tool_input, sort_keys=True))  # sorted at every depth
+    if isinstance(data, dict):
+        data = {**{k: data[k] for k in PATH_KEYS if k in data}, **data}
+    return _truncate(json.dumps(data, separators=(",", ":"), ensure_ascii=False))
 
 
 @dataclass(frozen=True)
