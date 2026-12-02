@@ -38,7 +38,7 @@ prompt = "Do the thing."
 
 def test_example_loads_and_equals_expected_object():
     expected = Config(
-        project=Project(name="ledger-demo", workdir="fixtures/ledger"),
+        project=Project(name="ledger-demo", workdir="../fixtures/ledger"),
         matrix=Matrix(
             baseline=Side(adapter="claude-code", model="model-a"),
             candidate=Side(adapter="claude-code", model="model-b"),

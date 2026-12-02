@@ -2,7 +2,7 @@
 
 [project]
 name = "ledger-demo"
-workdir = "fixtures/ledger"            # copied to a temp dir per run
+workdir = "../fixtures/ledger"         # relative to this file; copied to a temp dir per run
 
 [matrix]
 baseline  = "claude-code:model-a"      # adapter:model-id
@@ -32,7 +32,7 @@ timeout_s = 300
   contains = "pytest"
 
 [variant.candidate]                    # optional setup overlay (e.g. a revised CLAUDE.md)
-overlay = "variants/claude-md-v2"
+overlay = "variants/claude-md-v2"      # relative to this file
 
 [verdict]
 alpha = 0.05
