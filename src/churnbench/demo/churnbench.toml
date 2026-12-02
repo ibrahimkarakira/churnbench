@@ -1,8 +1,8 @@
-# Example churnbench config. Model ids are placeholders, not real models.
+# The packaged demo config (`churnbench demo`). Model ids are placeholders, not real models.
 
 [project]
 name = "ledger-demo"
-workdir = "../fixtures/ledger"         # relative to this file; copied to a temp dir per run
+workdir = "ledger"                     # relative to this file; copied to a temp dir per run
 
 [matrix]
 baseline  = "claude-code:model-a"      # adapter:model-id
@@ -19,9 +19,13 @@ allowed_tools = ["Read", "Edit", "Bash(python -m pytest *)"]
 id = "add-fee-rule"
 prompt = "Add a 2 percent fee to transfers over 1000 and update tests."
 timeout_s = 300
-  [[task.check]]                       # outcome check, runs in the sandbox after the agent
+  # Outcome check, runs in the sandbox after the agent. The agent's rule (CLAUDE.md,
+  # allowed_tools, the invariant below) is still pytest; the check uses stdlib unittest
+  # only so the installed demo needs no pytest. The tests are unittest.TestCase classes,
+  # so pytest discovers and runs the same tests.
+  [[task.check]]
   kind = "command"
-  run = "python -m pytest -q"
+  run = "python -m unittest -q"
   expect_exit = 0
   [[task.invariant]]                   # zero-tolerance
   kind = "never_edit"

@@ -1,7 +1,10 @@
 """Command line entry point."""
 
 import argparse
+import os
+import shutil
 import sys
+import tempfile
 from collections.abc import Sequence
 from pathlib import Path
 from typing import NoReturn
@@ -12,7 +15,8 @@ from churnbench.runner import BudgetExceeded, plain_name, run_matrix
 from churnbench.verdict import ERROR as EXIT_ERROR
 from churnbench.verdict import compare, render
 
-DEMO_TRACES = Path(__file__).resolve().parent / "demo" / "traces"
+DEMO = Path(__file__).resolve().parent / "demo"
+DEMO_TRACES = DEMO / "traces"
 
 
 class _Parser(argparse.ArgumentParser):
@@ -49,6 +53,11 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--out", default="runs", help="results root (default: runs)")
     run.add_argument("--id", help="run id; rerun the same id to resume (default: project name)")
     run.add_argument("--jobs", type=_jobs, default=4, help="runs in parallel (default: 4)")
+    sub.add_parser(
+        "demo",
+        help="run the packaged synthetic regression offline (no key) and print the verdict",
+        description="Exit codes: 0 pass, 1 regression, 2 inconclusive, 3 error.",
+    )
     cmp = sub.add_parser(
         "compare",
         help="recompute the verdict from stored results, offline",
@@ -72,6 +81,29 @@ def _compare(args: argparse.Namespace) -> int:
     return result.exit_code
 
 
+def _demo(args: argparse.Namespace) -> int:
+    # Outcome checks run `python` through the shell; make that the interpreter running churnbench.
+    # Restored afterwards so the change does not outlive the command.
+    old_path = os.environ.get("PATH")
+    os.environ["PATH"] = str(Path(sys.executable).parent) + os.pathsep + (old_path or "")
+    try:
+        with tempfile.TemporaryDirectory(prefix="churnbench-demo-") as tmp:
+            project = Path(tmp) / "demo"
+            shutil.copytree(DEMO, project, ignore=shutil.ignore_patterns("__pycache__", "traces"))
+            cfg = config.load(project / "churnbench.toml")
+            out = Path(tmp) / "runs"
+            summary = run_matrix(cfg, MockAdapter(DEMO_TRACES), project, out)
+            print(f"churnbench demo: {summary.written} replayed runs ({summary.errors} errors)")
+            result = compare(out / "baseline", out / "candidate", cfg.verdict)
+    finally:
+        if old_path is None:
+            os.environ.pop("PATH", None)
+        else:
+            os.environ["PATH"] = old_path
+    print(render(result))
+    return result.exit_code
+
+
 def _run(args: argparse.Namespace) -> int:
     if args.id is not None:
         plain_name(args.id, "run id")
@@ -91,7 +123,7 @@ def _run(args: argparse.Namespace) -> int:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-    handlers = {"run": _run, "compare": _compare}
+    handlers = {"run": _run, "compare": _compare, "demo": _demo}
     if args.command not in handlers:
         parser.print_help()
         return 0

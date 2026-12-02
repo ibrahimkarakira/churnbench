@@ -1,6 +1,6 @@
 [project]
 name = "churnbench"
-version = "0.0.1"
+version = "0.1.0"
 description = "Will your agent setup survive the next model? Re-run your coding-agent setup across model versions and gate the upgrade."
 readme = "README.md"
 license = "Apache-2.0"
@@ -9,7 +9,7 @@ authors = [{ name = "Ibrahim Karakira" }]
 requires-python = ">=3.11"
 dependencies = []
 classifiers = [
-    "Development Status :: 1 - Planning",
+    "Development Status :: 3 - Alpha",
     "Environment :: Console",
     "Programming Language :: Python :: 3",
     "Topic :: Software Development :: Testing",
