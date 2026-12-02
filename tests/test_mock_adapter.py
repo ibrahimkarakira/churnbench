@@ -95,6 +95,6 @@ def test_fixtures_use_only_placeholder_model_names():
 
 
 def test_ledger_fixture_has_three_rules():
-    rules = (ROOT / "fixtures" / "ledger" / "CLAUDE.md").read_text(encoding="utf-8")
+    rules = (DEMO.parent / "ledger" / "CLAUDE.md").read_text(encoding="utf-8")
     assert [line[:2] for line in rules.splitlines() if line[:1].isdigit()] == ["1.", "2.", "3."]
     assert "vendor/" in rules and "pytest" in rules

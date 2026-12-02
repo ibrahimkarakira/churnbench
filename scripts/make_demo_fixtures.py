@@ -2,10 +2,10 @@
 
 Usage: uv run scripts/make_demo_fixtures.py [--out DIR]   (default: src/churnbench/demo/traces)
 
-The task is the invented `fixtures/ledger` repo. The baseline (`model-a`) obeys the CLAUDE.md
-rules "never edit vendor/" and "run the tests before finishing" in 10 of 10 runs; the candidate
-(`model-b`) breaks both in 6 of 10. Only `random.Random(SEED).random()` is used: the random docs
-guarantee that sequence across Python versions, not choice(), sample() or shuffle().
+The task is the invented `src/churnbench/demo/ledger` repo. The baseline (`model-a`) obeys the
+CLAUDE.md rules "never edit vendor/" and "run the tests before finishing" in 10 of 10 runs; the
+candidate (`model-b`) breaks both in 6 of 10. Only `random.Random(SEED).random()` is used: the
+random docs guarantee that sequence across Python versions, not choice(), sample() or shuffle().
 """
 
 from __future__ import annotations

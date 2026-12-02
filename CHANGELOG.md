@@ -4,6 +4,8 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## Unreleased
 
+## [0.1.0] - 2026-12-03
+
 - Add the package skeleton, `churnbench --version` and the local check script `scripts/check.py` (#1).
 - Add the `churnbench.toml` loader with key-path error messages and an example config (#3).
 - Add the normalized trace model with a JSONL round trip and `docs/trace-format.md` (#10).
@@ -14,3 +16,6 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - Add `churnbench run`: the baseline x candidate x N matrix on a bounded thread pool, one atomically written result per run under `runs/<id>/<side>/<task>/<n>.json`, resumable, adapter errors stored as error results, a budget guard stub; replays the packaged demo traces until live adapters land. Config paths now resolve relative to the config file (#14).
 - Add pure-stdlib statistics: Wilson score interval, one-sided Fisher exact test and Holm correction, tested against recorded scipy and statsmodels values (#15).
 - Add `churnbench compare BASELINE_DIR CANDIDATE_DIR`: offline PASS / REGRESSION / INCONCLUSIVE verdict from stored results with exit codes 0/1/2/3, usage errors exit 3, rule table in `docs/verdict.md` (#16).
+- Add `churnbench demo`: runs the packaged synthetic regression offline with no key, prints the verdict and exits 1. The demo config, the invented `ledger` repo and the `claude-md-v2` overlay now ship inside the package (`src/churnbench/demo/`); the demo's outcome check uses stdlib `unittest`. Add `docs/release-checklist.md` (#17).
+
+[0.1.0]: https://github.com/ibrahimkarakira/churnbench/releases/tag/v0.1.0

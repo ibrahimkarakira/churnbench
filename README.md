@@ -5,10 +5,17 @@ skills and instruction files against two model versions and give a pass or fail 
 upgrade. That is the goal, not what it does today.
 
 Status: early. `churnbench run` runs the baseline x candidate matrix, but it replays the packaged
-demo traces (live adapters are not available yet). Try it from a clone:
+demo traces (live adapters are not available yet). The quickest look, offline and with no key:
 
 ```
-uv run churnbench run --config examples/churnbench.toml
+churnbench demo
+```
+
+It replays a synthetic regression (two placeholder models on an invented `ledger` repo), prints
+the verdict and exits 1. The same run, step by step, from a clone:
+
+```
+uv run churnbench run --config src/churnbench/demo/churnbench.toml
 uv run churnbench compare runs/ledger-demo/baseline runs/ledger-demo/candidate
 ```
 

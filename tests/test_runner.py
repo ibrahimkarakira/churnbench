@@ -10,7 +10,7 @@ from churnbench.config import loads
 from churnbench.runner import BudgetExceeded, run_matrix
 from churnbench.trace import ToolCall, Trace
 
-EXAMPLE = Path(__file__).resolve().parent.parent / "examples" / "churnbench.toml"
+EXAMPLE = Path(__file__).resolve().parent.parent / "src" / "churnbench" / "demo" / "churnbench.toml"
 
 CONFIG = """
 [project]

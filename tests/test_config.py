@@ -18,7 +18,7 @@ from churnbench.config import (
     loads,
 )
 
-EXAMPLE = Path(__file__).resolve().parent.parent / "examples" / "churnbench.toml"
+EXAMPLE = Path(__file__).resolve().parent.parent / "src" / "churnbench" / "demo" / "churnbench.toml"
 
 MINIMAL = """
 [project]
@@ -38,7 +38,7 @@ prompt = "Do the thing."
 
 def test_example_loads_and_equals_expected_object():
     expected = Config(
-        project=Project(name="ledger-demo", workdir="../fixtures/ledger"),
+        project=Project(name="ledger-demo", workdir="ledger"),
         matrix=Matrix(
             baseline=Side(adapter="claude-code", model="model-a"),
             candidate=Side(adapter="claude-code", model="model-b"),
@@ -50,7 +50,7 @@ def test_example_loads_and_equals_expected_object():
                 id="add-fee-rule",
                 prompt="Add a 2 percent fee to transfers over 1000 and update tests.",
                 timeout_s=300,
-                checks=(Check(kind="command", run="python -m pytest -q", expect_exit=0),),
+                checks=(Check(kind="command", run="python -m unittest -q", expect_exit=0),),
                 invariants=(
                     Invariant(kind="never_edit", path_glob="vendor/**"),
                     Invariant(kind="tool_before_finish", tool="Bash", contains="pytest"),
