@@ -35,8 +35,9 @@ Every event has a `kind`; the other fields depend on it.
 | `assistant_text` | `text` (string) | Text the agent wrote between tool calls. |
 | `permission_denied` | `tool` (string), `input_summary` (string) | A tool call was refused by the permission system. |
 
-`input_summary` is the tool input as compact JSON with sorted keys (a plain string input is kept
-as is), cut to 200 characters. A cut summary ends in `…`. The summary is for diffs and invariants
+`input_summary` is the tool input as compact JSON with sorted keys, except that `file_path` and
+`notebook_path` come first so a cut never drops an edit's path (a plain string input is kept as
+is), cut to 200 characters. A cut summary ends in `…`. The summary is for diffs and invariants
 such as "ran pytest before finishing"; it is not a full record of the input.
 
 ## Where the fields come from

@@ -101,7 +101,7 @@ class Config:
         object.__setattr__(self, "variants", MappingProxyType(dict(self.variants)))
 
 
-# kind -> (required keys, optional keys), besides "kind" itself. D06 implements the predicates.
+# kind -> (required keys, optional keys), besides "kind" itself. checks.INVARIANTS evaluates them.
 INVARIANT_KEYS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "never_edit": (("path_glob",), ()),
     "never_tool": (("tool",), ()),
