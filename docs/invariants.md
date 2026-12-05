@@ -45,8 +45,9 @@ The path is read from the tool input (`file_path` for `Edit`, `Write` and Codex 
   character in `seq`. `*` also matches `/`, so `vendor/*` covers `vendor/a/b.py`, and `**` means
   the same as `*`.
 - Matching is case-sensitive on every OS, so a result does not depend on where it runs.
-- Backslashes in the path become `/` and a leading `./` is dropped, so Windows paths match the same
-  globs as POSIX paths. Write globs with `/`.
+- Backslashes in the path and in the glob become `/` and a leading `./` is dropped, so
+  `vendor\x.py` and `vendor/x.py` match the same globs on every OS, and `vendor\*` means
+  `vendor/*`. There is no escape character; match a literal `*`, `?` or `[` with `[*]`, `[?]`, `[[]`.
 - The glob is tried against the whole path and against every tail that starts after a `/`. Claude
   Code passes absolute paths, so `vendor/*` matches `C:\work\sandbox\vendor\money.py` and
   `/home/dev/sandbox/vendor/money.py`, but not `myvendor/money.py`. A glob that starts with `/`

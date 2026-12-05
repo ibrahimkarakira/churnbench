@@ -136,8 +136,12 @@ def _edit_path(call: ToolCall) -> str | None:
 
 
 def path_matches(path: str, glob: str) -> bool:
-    """fnmatchcase on the path with "/" separators, tried at every directory depth."""
-    path = path.replace("\\", "/")
+    """fnmatchcase on the path with "/" separators, tried at every directory depth.
+
+    Path and glob both have "\\" turned into "/" first (fnmatch has no escape character), so a
+    Windows and a POSIX spelling of the same path match the same globs on every OS.
+    """
+    path, glob = path.replace("\\", "/"), glob.replace("\\", "/")
     while path.startswith("./"):
         path = path[2:]
     parts = path.split("/")
