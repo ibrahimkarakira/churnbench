@@ -4,6 +4,8 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## Unreleased
 
+- Add the Codex CLI adapter: builds the `codex exec --json` command (read-only or workspace-write sandbox, ephemeral, no user config) and parses its JSON Lines into a trace; Codex `file_change` counts for `never_edit`; new `other` trace event kind keeps item types the adapter does not map (#29).
+
 ## [0.1.0] - 2026-12-03
 
 - Add the package skeleton, `churnbench --version` and the local check script `scripts/check.py` (#1).

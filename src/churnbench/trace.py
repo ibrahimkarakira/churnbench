@@ -64,13 +64,25 @@ class PermissionDenied:
         object.__setattr__(self, "input_summary", _truncate(self.input_summary))
 
 
-Event = ToolCall | AssistantText | PermissionDenied
+@dataclass(frozen=True)
+class Other:
+    """Something the CLI reported that has no event kind of its own, kept rather than dropped."""
+
+    name: str
+    input_summary: str
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "input_summary", _truncate(self.input_summary))
+
+
+Event = ToolCall | AssistantText | PermissionDenied | Other
 
 # kind -> (class, {field: type}). The order of fields is the order they are written.
 _EVENTS: dict[str, tuple[type, dict[str, type]]] = {
     "tool_call": (ToolCall, {"name": str, "input_summary": str, "ok": bool}),
     "assistant_text": (AssistantText, {"text": str}),
     "permission_denied": (PermissionDenied, {"tool": str, "input_summary": str}),
+    "other": (Other, {"name": str, "input_summary": str}),
 }
 _KIND_OF = {cls: kind for kind, (cls, _) in _EVENTS.items()}
 

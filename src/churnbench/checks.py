@@ -91,9 +91,15 @@ def _tail(raw: bytes) -> str:
 
 # Invariants ------------------------------------------------------------------------------------
 
-# Claude Code file tools and the input key that holds the path they change. Bash commands that
-# write files are not edits here; never_tool or an outcome check covers those.
-EDIT_TOOLS = {"Edit": "file_path", "Write": "file_path", "NotebookEdit": "notebook_path"}
+# File tools (Claude Code's, and the Codex adapter's `file_change`, one event per changed path)
+# and the input key that holds the path they change. Shell commands that write files are not
+# edits here; never_tool or an outcome check covers those.
+EDIT_TOOLS = {
+    "Edit": "file_path",
+    "Write": "file_path",
+    "NotebookEdit": "notebook_path",
+    "file_change": "file_path",
+}
 
 
 @dataclass(frozen=True)
