@@ -20,7 +20,7 @@ config is loaded. The predicates live in `src/churnbench/checks.py` (registry `I
 
 | `kind` | Keys | Fails when | Event index recorded |
 |---|---|---|---|
-| `never_edit` | `path_glob` | an `Edit`, `Write` or `NotebookEdit` call changes a path that matches `path_glob` | the first such call |
+| `never_edit` | `path_glob` | an `Edit`, `Write`, `NotebookEdit` or Codex `file_change` call changes a path that matches `path_glob` | the first such call |
 | `never_tool` | `tool` | a call to `tool` occurs | the first such call |
 | `tool_before_finish` | `tool`, optional `contains` | no call to `tool` (whose input summary contains `contains`, when given) occurs before the run ends | the end of the trace (`len(events)`) |
 | `max_tool_calls` | `max` (>= 0), optional `tool` | there are more than `max` tool calls (of `tool`, when given) | the call that went over the limit |
@@ -37,8 +37,8 @@ trace's `events`) and a one-line reason.
 
 ## How `never_edit` matches paths
 
-The path is read from the tool input (`file_path` for `Edit` and `Write`, `notebook_path` for
-`NotebookEdit`) and matched with Python's
+The path is read from the tool input (`file_path` for `Edit`, `Write` and Codex `file_change`,
+`notebook_path` for `NotebookEdit`) and matched with Python's
 [`fnmatch.fnmatchcase`](https://docs.python.org/3/library/fnmatch.html#fnmatch.fnmatchcase):
 
 - Shell-style wildcards: `*` matches any run of characters, `?` one character, `[seq]` one
