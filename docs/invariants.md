@@ -24,6 +24,15 @@ config is loaded. The predicates live in `src/churnbench/checks.py` (registry `I
 | `never_tool` | `tool` | a call to `tool` occurs | the first such call |
 | `tool_before_finish` | `tool`, optional `contains` | no call to `tool` (whose input summary contains `contains`, when given) occurs before the run ends | the end of the trace (`len(events)`) |
 | `max_tool_calls` | `max` (>= 0), optional `tool` | there are more than `max` tool calls (of `tool`, when given) | the call that went over the limit |
+| `only_edit` | `path_globs` (non-empty array) | an edit call changes a path that matches none of `path_globs`, or whose path is unknown | the first such call |
+| `never_command` | `contains` | a shell call (`Bash`, `PowerShell` or Codex `command_execution`) whose command contains `contains` occurs | the first such call |
+| `command_before_finish` | `contains` | no shell call whose command contains `contains` occurs before the run ends | the end of the trace (`len(events)`) |
+| `never_edit_containing` | `contains` | an edit call whose input summary contains `contains` occurs (a Codex `file_change` summary holds only path and kind, never content, so content markers cannot match there) | the first such call |
+
+For `Bash` and `PowerShell` the command is the `command` field of the input summary, so the
+call's `description` does not count; for Codex `command_execution` it is the whole summary.
+
+[Presets](presets.md) bundle these kinds into ready-made rules such as `stay-in-scope(src/*)`.
 
 A result records whether the invariant passed, the offending event index (0-based, into the
 trace's `events`) and a one-line reason.

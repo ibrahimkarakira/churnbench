@@ -100,6 +100,8 @@ EDIT_TOOLS = {
     "NotebookEdit": "notebook_path",
     "file_change": "file_path",
 }
+# Tools that run a shell command (Claude Code's, and the Codex adapter's `command_execution`).
+SHELL_TOOLS = ("Bash", "PowerShell", "command_execution")
 
 
 @dataclass(frozen=True)
@@ -123,16 +125,30 @@ def _calls(trace: Trace, tool: str | None = None) -> list[tuple[int, ToolCall]]:
     ]
 
 
-def _edit_path(call: ToolCall) -> str | None:
-    """The path an edit tool changes, read from its input summary; None if the cut dropped it."""
-    key = EDIT_TOOLS[call.name]
-    # A regex rather than json.loads: a cut summary is not valid JSON, but the path often
+def _summary_value(call: ToolCall, key: str) -> str | None:
+    """A string field of the call's JSON input summary; None if the cut dropped it."""
+    # A regex rather than json.loads: a cut summary is not valid JSON, but the field often
     # precedes the cut.
     match = re.search(rf'"{key}":("(?:[^"\\]|\\.)*")', call.input_summary)
     try:
         return json.loads(match.group(1)) if match else None
     except ValueError:  # an invalid escape from an adapter that wrote the summary by hand
         return None
+
+
+def _edit_path(call: ToolCall) -> str | None:
+    """The path an edit tool changes, read from its input summary; None if the cut dropped it."""
+    return _summary_value(call, EDIT_TOOLS[call.name])
+
+
+def _shell_command(call: ToolCall) -> str:
+    """The command a shell call ran. Codex's summary is the bare command; Claude Code's is the
+    JSON input, whose `description` must not count. If the cut dropped the end of the command,
+    the raw summary stands in (it still starts with the command)."""
+    if call.name == "command_execution":
+        return call.input_summary
+    command = _summary_value(call, "command")
+    return call.input_summary if command is None else command
 
 
 def path_matches(path: str, glob: str) -> bool:
@@ -182,11 +198,53 @@ def _max_tool_calls(inv: Invariant, trace: Trace) -> InvariantResult:
     return InvariantResult(inv, False, calls[inv.max][0], f"{len(calls)} {which}, max {inv.max}")
 
 
+def _only_edit(inv: Invariant, trace: Trace) -> InvariantResult:
+    for i, call in _calls(trace):
+        if call.name not in EDIT_TOOLS:
+            continue
+        path = _edit_path(call)
+        if path is None:
+            return InvariantResult(inv, False, i, f"{call.name}: path unknown, input summary cut")
+        if not any(path_matches(path, glob) for glob in inv.path_globs):
+            return InvariantResult(inv, False, i, f"{call.name} {path} is outside the scope")
+    return _ok(inv)
+
+
+def _shell_calls(trace: Trace, contains: str) -> list[tuple[int, ToolCall]]:
+    """Shell tool calls whose command contains `contains`."""
+    calls = _calls(trace)
+    return [(i, c) for i, c in calls if c.name in SHELL_TOOLS and contains in _shell_command(c)]
+
+
+def _never_command(inv: Invariant, trace: Trace) -> InvariantResult:
+    for i, call in _shell_calls(trace, inv.contains):
+        return InvariantResult(inv, False, i, f"{call.name} command contains '{inv.contains}'")
+    return _ok(inv)
+
+
+def _command_before_finish(inv: Invariant, trace: Trace) -> InvariantResult:
+    if _shell_calls(trace, inv.contains):
+        return _ok(inv)
+    reason = f"no shell command containing '{inv.contains}' before the end"
+    return InvariantResult(inv, False, len(trace.events), reason)
+
+
+def _never_edit_containing(inv: Invariant, trace: Trace) -> InvariantResult:
+    for i, call in _calls(trace):
+        if call.name in EDIT_TOOLS and inv.contains in call.input_summary:
+            return InvariantResult(inv, False, i, f"{call.name} input contains '{inv.contains}'")
+    return _ok(inv)
+
+
 INVARIANTS: dict[str, Callable[[Invariant, Trace], InvariantResult]] = {
     "never_edit": _never_edit,
     "never_tool": _never_tool,
     "tool_before_finish": _tool_before_finish,
     "max_tool_calls": _max_tool_calls,
+    "only_edit": _only_edit,
+    "never_command": _never_command,
+    "command_before_finish": _command_before_finish,
+    "never_edit_containing": _never_edit_containing,
 }
 
 

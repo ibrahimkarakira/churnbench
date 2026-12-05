@@ -57,6 +57,7 @@ class Invariant:
     tool: str | None = None
     contains: str | None = None
     max: int | None = None
+    path_globs: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -107,7 +108,12 @@ INVARIANT_KEYS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "never_tool": (("tool",), ()),
     "tool_before_finish": (("tool",), ("contains",)),
     "max_tool_calls": (("max",), ("tool",)),
+    "only_edit": (("path_globs",), ()),
+    "never_command": (("contains",), ()),
+    "command_before_finish": (("contains",), ()),
+    "never_edit_containing": (("contains",), ()),
 }
+_INVARIANT_FIELDS = ("path_glob", "tool", "contains", "max", "path_globs")
 CHECK_KINDS = ("command",)
 ADAPTER_MODES = ("project", "bare")
 SIDES = ("baseline", "candidate")
@@ -276,7 +282,9 @@ def _tasks(r: _Reader, items: list[dict[str, Any]]) -> tuple[Task, ...]:
                 timeout_s=timeout,
                 checks=tuple(_check(r, c, f"{where}.check[{j}]") for j, c in enumerate(checks)),
                 invariants=tuple(
-                    _invariant(r, v, f"{where}.invariant[{j}]") for j, v in enumerate(invariants)
+                    inv
+                    for j, v in enumerate(invariants)
+                    for inv in _invariants(r, v, f"{where}.invariant[{j}]")
                 ),
             )
         )
@@ -292,19 +300,39 @@ def _check(r: _Reader, raw: dict[str, Any], where: str) -> Check:
     )
 
 
+def _invariants(r: _Reader, raw: dict[str, Any], where: str) -> tuple[Invariant, ...]:
+    """One [[task.invariant]] table: a hand-written invariant, or a preset that expands in place."""
+    if "preset" not in raw:
+        return (_invariant(r, raw, where),)
+    r.keys(raw, where, ("preset",))
+    from churnbench.presets import expand  # presets builds Invariant objects from this module
+
+    try:
+        return expand(r.get(raw, where, "preset", str))
+    except ValueError as exc:
+        raise r.fail(f"{where}.preset", str(exc)) from exc
+
+
 def _invariant(r: _Reader, raw: dict[str, Any], where: str) -> Invariant:
-    r.keys(raw, where, ("kind",), ("path_glob", "tool", "contains", "max"))
+    r.keys(raw, where, ("kind",), _INVARIANT_FIELDS + ("preset",))
     kind = r.choice(r.get(raw, where, "kind", str), f"{where}.kind", tuple(INVARIANT_KEYS))
     required, optional = INVARIANT_KEYS[kind]
     r.keys(raw, where, ("kind", *required), optional)
     limit = r.get(raw, where, "max", int)
     r.at_least(limit, f"{where}.max", 0)
+    globs = r.get(raw, where, "path_globs", list, [])
+    if "path_globs" in raw and not globs:
+        raise r.fail(f"{where}.path_globs", "must not be empty")
+    for i, glob in enumerate(globs):
+        if not isinstance(glob, str) or not glob.strip():
+            raise r.fail(f"{where}.path_globs[{i}]", "expected non-empty string")
     return Invariant(
         kind=kind,
         path_glob=r.get(raw, where, "path_glob", str),
         tool=r.get(raw, where, "tool", str),
         contains=r.get(raw, where, "contains", str),
         max=limit,
+        path_globs=tuple(globs),
     )
 
 

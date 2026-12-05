@@ -11,6 +11,7 @@ from typing import NoReturn
 
 from churnbench import __version__, config
 from churnbench.adapters.mock import MockAdapter
+from churnbench.presets import PRESETS
 from churnbench.runner import BudgetExceeded, plain_name, run_matrix
 from churnbench.verdict import ERROR as EXIT_ERROR
 from churnbench.verdict import compare, render
@@ -58,6 +59,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="run the packaged synthetic regression offline (no key) and print the verdict",
         description="Exit codes: 0 pass, 1 regression, 2 inconclusive, 3 error.",
     )
+    sub.add_parser("presets", help="list the invariant presets (docs/presets.md)")
     cmp = sub.add_parser(
         "compare",
         help="recompute the verdict from stored results, offline",
@@ -104,6 +106,13 @@ def _demo(args: argparse.Namespace) -> int:
     return result.exit_code
 
 
+def _presets(args: argparse.Namespace) -> int:
+    width = max(map(len, PRESETS))
+    for name, preset in PRESETS.items():
+        print(f"{name:<{width}}  {preset.description}")
+    return 0
+
+
 def _run(args: argparse.Namespace) -> int:
     if args.id is not None:
         plain_name(args.id, "run id")
@@ -123,7 +132,7 @@ def _run(args: argparse.Namespace) -> int:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-    handlers = {"run": _run, "compare": _compare, "demo": _demo}
+    handlers = {"run": _run, "compare": _compare, "demo": _demo, "presets": _presets}
     if args.command not in handlers:
         parser.print_help()
         return 0

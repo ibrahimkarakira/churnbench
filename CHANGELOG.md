@@ -4,6 +4,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## Unreleased
 
+- Add invariant presets (`ran-tests-before-finish`, `no-network-commands`, `stay-in-scope(globs)`, `no-secrets-in-edits`) written `preset = "..."` in an invariant table, `churnbench presets` and `docs/presets.md`; new invariant kinds `only_edit`, `never_command`, `command_before_finish`, `never_edit_containing`. The new `Invariant.path_globs` field changes run fingerprints, so a resumed run re-runs results stored by earlier versions (#32).
 - Add the Codex CLI adapter: builds the `codex exec --json` command (read-only or workspace-write sandbox, ephemeral, no user config) and parses its JSON Lines into a trace; Codex `file_change` counts for `never_edit`; new `other` trace event kind keeps item types the adapter does not map (#29).
 - Add `scripts/check.py --docker`: the full local check on Linux in a digest-pinned `python:3.11-slim` container, repo mounted read-only and copied inside. `never_edit` globs written with `\` now match like their `/` form (#28).
 
