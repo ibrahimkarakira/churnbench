@@ -13,7 +13,8 @@ changelog follows Keep a Changelog 1.1.0.
 - [ ] `CHANGELOG.md`: the `Unreleased` entries are moved under `## [x.y.z] - YYYY-MM-DD`,
       `Unreleased` stays empty above it, and a `[x.y.z]:` link points at the release tag.
 - [ ] Release notes in `docs/releases/vx.y.z.md`: what is in it, how to try it, what is not in it.
-- [ ] `uv run scripts/check.py` exits 0 (lint, tests, `uv build`).
+- [ ] `uv run scripts/check.py` exits 0 (lint, tests, `uv build`) on Windows, and
+      `uv run scripts/check.py --docker` exits 0 on Linux.
 - [ ] The wheel in `dist/` lists the demo data (`churnbench/demo/churnbench.toml`, `ledger/`,
       `variants/`, `traces/`).
 - [ ] From a clean venv outside the clone: `pip install dist/churnbench-x.y.z-py3-none-any.whl`,
