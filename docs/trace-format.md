@@ -50,6 +50,26 @@ such as "ran pytest before finishing"; it is not a full record of the input.
   messages are best-effort and skip denials made on the `PreToolUse` hook path. The final
   `result` message gives `final_text` (`result`), `cost_usd` (`total_cost_usd`) and `turns`
   (`num_turns`).
+  `src/churnbench/adapters/claude_code.py` implements this, replay-first: it parses recorded
+  streams and builds the command line, but does not start `claude` yet. Details:
+  - `tool_version` is `claude_code_version` from the `system/init` message (`unknown` without one).
+  - A `tool_use` with no `tool_result` gives `ok` false. A denial in either the streamed
+    `permission_denied` messages or `permission_denials` turns that call into `permission_denied`;
+    a denial whose call never appeared in the stream is added at the end.
+  - `text` blocks give `assistant_text`; `thinking` blocks are dropped; other block types are
+    kept as `other`.
+  - A result with `is_error` true or a subtype other than `success` (`error_max_turns`, for
+    example), or no result message, makes the run an error result.
+  - Command line: `claude -p <prompt> --output-format stream-json --verbose --model <model>
+    [--permission-mode <mode>] [--allowedTools <tool>...] --max-turns 30
+    --no-session-persistence`, plus `--bare` in bare mode. The prompt comes right after `-p`
+    because `--allowedTools` takes several values; a prompt starting with `-` is refused.
+
+  Shapes come from the Agent SDK message types
+  ([agent-sdk/typescript](https://code.claude.com/docs/en/agent-sdk/typescript)) and the
+  [CLI reference](https://code.claude.com/docs/en/cli-reference). The test sample
+  `tests/data/claude-stream-sample.jsonl` is hand-shaped from those pages, not recorded from a
+  live run: `[UNCLEAR]` until a recorded stream confirms it.
 - **Codex** (`codex exec --json`, `src/churnbench/adapters/codex.py`): `item.started`,
   `item.updated` and `item.completed` events carry an `item` with an `id` and a `type`; events
   keep the order in which each id first appears, and the latest state of an id wins.
