@@ -10,6 +10,15 @@ changelog follows Keep a Changelog 1.1.0.
 
 - [ ] `pyproject.toml` and `src/churnbench/__init__.py` carry the new version, and `uv lock` has
       updated `uv.lock` (`tests/test_cli.py` fails when the version and the changelog disagree).
+      The plugin's `plugin.json` carries it too
+      (`tests/test_packaging.py` fails otherwise).
+- [ ] Only in the release that publishes the Claude Code plugin: move (not copy)
+      the draft to the repo root with `git mv packaging/claude-plugin/.claude-plugin .claude-plugin`,
+      so there is one manifest copy and `tests/test_packaging.py` checks it there; add the
+      `/plugin marketplace add ibrahimkarakira/churnbench` install line to the README, and in
+      `tests/test_packaging.py` delete `test_no_marketplace_at_repo_root` and the
+      `"plugin marketplace add"` assertion in `test_readme_has_skills_line_only`. Both fail on
+      purpose until then.
 - [ ] `CHANGELOG.md`: the `Unreleased` entries are moved under `## [x.y.z] - YYYY-MM-DD`,
       `Unreleased` stays empty above it, and a `[x.y.z]:` link points at the release tag.
 - [ ] Release notes in `docs/releases/vx.y.z.md`: what is in it, how to try it, what is not in it.

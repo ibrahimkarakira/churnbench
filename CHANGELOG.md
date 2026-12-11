@@ -4,6 +4,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## Unreleased
 
+- Add the `churnbench` agent skill (`skills/churnbench/SKILL.md`, install with `npx skills add ibrahimkarakira/churnbench`) and a draft Claude Code plugin and marketplace manifest under `packaging/claude-plugin/`, not yet published (#35).
 - Add skill invariants `skill_invoked` and `skill_not_invoked`: an exact-name test on Claude Code `Skill` calls, `unverifiable` on the Codex adapter, which cannot show skill use. Input summaries now put `skill` first so long `args` never cut the name. The new `Invariant.skill` field changes run fingerprints (#33).
 - Add hook invariants `call_blocked` (a forbidden call was refused, with the hook's reason when `reason_contains` is set) and `hook_event` (a hook fired), with a third result, `unverifiable`, that never passes and is not counted as a violation. The Claude Code adapter now passes `--include-hook-events` and keeps hook messages and a failed call's error text as `other` events. The new `Invariant.reason_contains` field changes run fingerprints (#31).
 - Add the Claude Code adapter, replay-first: builds the `claude -p --output-format stream-json --verbose` command (`--bare` only in bare mode) and parses its stream into a trace, pairing `tool_use` with `tool_result`, taking denials from `permission_denials` and the version from `system/init`; no live run yet (#20).

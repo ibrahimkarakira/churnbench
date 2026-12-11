@@ -1,0 +1,15 @@
+{
+  "name": "churnbench",
+  "description": "churnbench: check whether a coding-agent setup survives a model upgrade.",
+  "owner": {
+    "name": "Ibrahim Karakira",
+    "url": "https://github.com/ibrahimkarakira"
+  },
+  "plugins": [
+    {
+      "name": "churnbench",
+      "source": "./",
+      "description": "Guides churnbench runs and explains the upgrade verdict."
+    }
+  ]
+}

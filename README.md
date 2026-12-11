@@ -23,6 +23,15 @@ Results land in `runs/<id>/<side>/<task>/<n>.json`; rerun the same command to re
 prints the verdict and exits 0 pass, 1 regression, 2 inconclusive, 3 error
 (`docs/verdict.md`).
 
+## Agent skill
+
+A skill that tells your coding agent how to run churnbench and read its verdict and exit codes
+(`skills/churnbench/SKILL.md`; it does not bundle the CLI):
+
+```
+npx skills add ibrahimkarakira/churnbench
+```
+
 ## Develop
 
 Requires [uv](https://docs.astral.sh/uv/) and Python 3.11 or newer.
