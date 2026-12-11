@@ -99,7 +99,8 @@ def _execute(task: Task, adapter: Adapter, model: str, n: int, workdir: Path, ov
     with sandbox(workdir, overlay) as work:
         trace = adapter.run(task, work, model, run_index=n)
         checks = run_checks(task.checks, work, task.timeout_s)
-    return trace, checks, check_invariants(task.invariants, trace)
+    observes_skills = getattr(adapter, "observes_skills", True)
+    return trace, checks, check_invariants(task.invariants, trace, observes_skills)
 
 
 def _run_one(task, side, n, model, fp, adapter, workdir, overlay, budget) -> dict[str, Any]:

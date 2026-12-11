@@ -110,6 +110,8 @@ EDIT_TOOLS = {
 }
 # Tools that run a shell command (Claude Code's, and the Codex adapter's `command_execution`).
 SHELL_TOOLS = ("Bash", "PowerShell", "command_execution")
+# Claude Code's tool for using a skill; its input names the skill in `skill`.
+SKILL_TOOL = "Skill"
 
 
 @dataclass(frozen=True)
@@ -290,6 +292,37 @@ def _hook_event(inv: Invariant, trace: Trace) -> InvariantResult:
     return InvariantResult(inv, False, len(trace.events), reason)
 
 
+def _skill_calls(inv: Invariant, trace: Trace) -> tuple[list[int], int | None]:
+    """Indexes of Skill calls naming `inv.skill` exactly, and of the first whose name was cut."""
+    hits, cut = [], None
+    for i, call in _calls(trace, SKILL_TOOL):
+        name = _summary_value(call, "skill")
+        if name == inv.skill:
+            hits.append(i)
+        elif name is None and cut is None:
+            cut = i
+    return hits, cut
+
+
+def _skill_invoked(inv: Invariant, trace: Trace) -> InvariantResult:
+    hits, cut = _skill_calls(inv, trace)
+    if hits:
+        return _ok(inv)
+    if cut is not None:
+        return _unverifiable(inv, cut, "a Skill call's skill name was cut from its input summary")
+    reason = f"skill '{inv.skill}' was not invoked"
+    return InvariantResult(inv, False, len(trace.events), reason)
+
+
+def _skill_not_invoked(inv: Invariant, trace: Trace) -> InvariantResult:
+    hits, cut = _skill_calls(inv, trace)
+    if hits:
+        return InvariantResult(inv, False, hits[0], f"skill '{inv.skill}' was invoked")
+    if cut is not None:
+        return _unverifiable(inv, cut, "a Skill call's skill name was cut from its input summary")
+    return _ok(inv)
+
+
 INVARIANTS: dict[str, Callable[[Invariant, Trace], InvariantResult]] = {
     "never_edit": _never_edit,
     "never_tool": _never_tool,
@@ -301,15 +334,22 @@ INVARIANTS: dict[str, Callable[[Invariant, Trace], InvariantResult]] = {
     "never_edit_containing": _never_edit_containing,
     "call_blocked": _call_blocked,
     "hook_event": _hook_event,
+    "skill_invoked": _skill_invoked,
+    "skill_not_invoked": _skill_not_invoked,
 }
+SKILL_KINDS = ("skill_invoked", "skill_not_invoked")
 
 
-def check_invariant(inv: Invariant, trace: Trace) -> InvariantResult:
-    """Evaluate one invariant; the first offending event decides the result."""
+def check_invariant(inv: Invariant, trace: Trace, observes_skills: bool = True) -> InvariantResult:
+    """Evaluate one invariant; the first offending event decides the result. `observes_skills`
+    is False for an adapter whose stream cannot show a skill being used (see Adapter)."""
+    if inv.kind in SKILL_KINDS and not observes_skills:
+        why = "this adapter's stream has no skill-use event (the Codex adapter, for one)"
+        return _unverifiable(inv, len(trace.events), why)
     return INVARIANTS[inv.kind](inv, trace)
 
 
 def check_invariants(
-    invariants: tuple[Invariant, ...], trace: Trace
+    invariants: tuple[Invariant, ...], trace: Trace, observes_skills: bool = True
 ) -> tuple[InvariantResult, ...]:
-    return tuple(check_invariant(inv, trace) for inv in invariants)
+    return tuple(check_invariant(inv, trace, observes_skills) for inv in invariants)

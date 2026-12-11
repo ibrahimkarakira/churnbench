@@ -36,9 +36,9 @@ Every event has a `kind`; the other fields depend on it.
 | `permission_denied` | `tool` (string), `input_summary` (string) | A tool call was refused by the permission system. |
 | `other` | `name` (string), `input_summary` (string) | Something the CLI reported that has no kind above (a Codex `todo_list` item, for example), kept rather than dropped. Checks and diffs ignore it, except the [hook invariants](invariants.md#hook-invariants), which read `tool_error`, `hook_started` and `hook_response`. |
 
-`input_summary` is the tool input as compact JSON with sorted keys, except that `file_path` and
-`notebook_path` come first so a cut never drops an edit's path (a plain string input is kept as
-is), cut to 200 characters. A cut summary ends in `…`. The summary is for diffs and invariants
+`input_summary` is the tool input as compact JSON with sorted keys, except that `file_path`,
+`notebook_path` and `skill` come first so a cut never drops an edit's path or the name a `Skill`
+call uses (a plain string input is kept as is), cut to 200 characters. A cut summary ends in `…`. The summary is for diffs and invariants
 such as "ran pytest before finishing"; it is not a full record of the input.
 
 ## Where the fields come from
