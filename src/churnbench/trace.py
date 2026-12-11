@@ -17,6 +17,10 @@ from typing import Any
 SCHEMA_VERSION = 1
 SUMMARY_LIMIT = 200
 PATH_KEYS = ("file_path", "notebook_path")  # the edit-tool path keys; see checks.EDIT_TOOLS
+# Hook lifecycle messages the Claude Code adapter keeps as `other` events, and the `other` event
+# it puts right after a failed or denied call: that call's error text.
+HOOK_EVENTS = ("hook_started", "hook_response")
+TOOL_ERROR = "tool_error"
 
 
 class TraceError(ValueError):

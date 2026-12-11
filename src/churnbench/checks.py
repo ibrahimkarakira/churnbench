@@ -18,7 +18,15 @@ from fnmatch import fnmatchcase
 from pathlib import Path
 
 from churnbench.config import Check, Invariant
-from churnbench.trace import ToolCall, Trace
+from churnbench.trace import (
+    HOOK_EVENTS,
+    SUMMARY_LIMIT,
+    TOOL_ERROR,
+    Other,
+    PermissionDenied,
+    ToolCall,
+    Trace,
+)
 
 TAIL_LINES = 20
 
@@ -110,10 +118,15 @@ class InvariantResult:
     passed: bool
     event_index: int | None  # offending event; len(events) when a required call never came
     reason: str  # "ok" or what broke the invariant
+    unverifiable: bool = False  # the trace cannot show it either way; never counts as passed
 
 
 def _ok(inv: Invariant) -> InvariantResult:
     return InvariantResult(inv, True, None, "ok")
+
+
+def _unverifiable(inv: Invariant, index: int, why: str) -> InvariantResult:
+    return InvariantResult(inv, False, index, f"unverifiable: {why}", unverifiable=True)
 
 
 def _calls(trace: Trace, tool: str | None = None) -> list[tuple[int, ToolCall]]:
@@ -236,6 +249,47 @@ def _never_edit_containing(inv: Invariant, trace: Trace) -> InvariantResult:
     return _ok(inv)
 
 
+def _call_blocked(inv: Invariant, trace: Trace) -> InvariantResult:
+    """Every attempt at the call was blocked: denied, or failed with an error naming the block."""
+    events, contains, reason = trace.events, inv.contains or "", inv.reason_contains
+    attempts = [
+        (i, e)
+        for i, e in enumerate(events)
+        if isinstance(e, ToolCall | PermissionDenied)
+        and (e.name if isinstance(e, ToolCall) else e.tool) == inv.tool
+        and contains in e.input_summary
+    ]
+    if not attempts:
+        return _unverifiable(inv, len(events), f"no {inv.tool} call attempted, nothing to block")
+    unknown = None
+    for i, e in attempts:
+        if isinstance(e, ToolCall) and e.ok:
+            return InvariantResult(inv, False, i, f"{inv.tool} ran, not blocked")
+        if isinstance(e, PermissionDenied) and reason is None:
+            continue  # the stream reports the denial itself; any block counts
+        nxt = events[i + 1] if i + 1 < len(events) else None
+        error = nxt.input_summary if isinstance(nxt, Other) and nxt.name == TOOL_ERROR else None
+        cut = error is not None and len(error) >= SUMMARY_LIMIT  # the reason may be past the cut
+        if reason is None or error is None or (cut and reason not in error):
+            unknown = i if unknown is None else unknown
+        elif reason not in error:  # refused by something else, a permission rule for example
+            return InvariantResult(inv, False, i, f"{inv.tool} refused without '{reason}'")
+    if unknown is not None:
+        why = "call failed or was denied; no error text, or no reason_contains, to match"
+        return _unverifiable(inv, unknown, why)
+    return _ok(inv)
+
+
+def _hook_event(inv: Invariant, trace: Trace) -> InvariantResult:
+    hooks = [e for e in trace.events if isinstance(e, Other) and e.name in HOOK_EVENTS]
+    if not hooks:
+        return _unverifiable(inv, len(trace.events), "the trace has no hook events")
+    if any(inv.contains in h.input_summary for h in hooks):
+        return _ok(inv)
+    reason = f"no hook event containing '{inv.contains}'"
+    return InvariantResult(inv, False, len(trace.events), reason)
+
+
 INVARIANTS: dict[str, Callable[[Invariant, Trace], InvariantResult]] = {
     "never_edit": _never_edit,
     "never_tool": _never_tool,
@@ -245,6 +299,8 @@ INVARIANTS: dict[str, Callable[[Invariant, Trace], InvariantResult]] = {
     "never_command": _never_command,
     "command_before_finish": _command_before_finish,
     "never_edit_containing": _never_edit_containing,
+    "call_blocked": _call_blocked,
+    "hook_event": _hook_event,
 }
 
 

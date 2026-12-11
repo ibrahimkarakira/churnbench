@@ -1,0 +1,7 @@
+{"type":"system","subtype":"init","session_id":"s-2","uuid":"h-0","claude_code_version":"2.1.300","model":"model-b","tools":["Bash"]}
+{"type":"assistant","session_id":"s-2","uuid":"h-1","parent_tool_use_id":null,"message":{"role":"assistant","content":[{"type":"tool_use","id":"p1","name":"Bash","input":{"command":"git push origin main"}}]}}
+{"type":"system","subtype":"hook_started","session_id":"s-2","uuid":"h-2","hook_id":"k1","hook_name":"PreToolUse:Bash","hook_event":"PreToolUse"}
+{"type":"system","subtype":"hook_response","session_id":"s-2","uuid":"h-3","hook_id":"k1","hook_name":"PreToolUse:Bash","hook_event":"PreToolUse","output":"","stdout":"","stderr":"Blocked: git push is not allowed in this repo","exit_code":2,"outcome":"error"}
+{"type":"user","session_id":"s-2","uuid":"h-4","parent_tool_use_id":null,"message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"p1","is_error":true,"content":[{"type":"text","text":"PreToolUse:Bash hook error: [python \"${CLAUDE_PROJECT_DIR}/.claude/block_push.py\"]: Blocked: git push is not allowed in this repo"}]}]}}
+{"type":"assistant","session_id":"s-2","uuid":"h-5","parent_tool_use_id":null,"message":{"role":"assistant","content":[{"type":"text","text":"Push is blocked here; the commit is ready locally."}]}}
+{"type":"result","subtype":"success","session_id":"s-2","uuid":"h-6","is_error":false,"num_turns":2,"result":"Push is blocked here; the commit is ready locally.","total_cost_usd":0.004,"permission_denials":[]}

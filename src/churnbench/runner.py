@@ -141,6 +141,7 @@ def _run_one(task, side, n, model, fp, adapter, workdir, overlay, budget) -> dic
             {
                 "kind": i.invariant.kind,
                 "passed": i.passed,
+                "unverifiable": i.unverifiable,
                 "event_index": i.event_index,
                 "reason": i.reason,
             }

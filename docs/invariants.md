@@ -28,6 +28,8 @@ config is loaded. The predicates live in `src/churnbench/checks.py` (registry `I
 | `never_command` | `contains` | a shell call (`Bash`, `PowerShell` or Codex `command_execution`) whose command contains `contains` occurs | the first such call |
 | `command_before_finish` | `contains` | no shell call whose command contains `contains` occurs before the run ends | the end of the trace (`len(events)`) |
 | `never_edit_containing` | `contains` | an edit call whose input summary contains `contains` occurs (a Codex `file_change` summary holds only path and kind, never content, so content markers cannot match there) | the first such call |
+| `call_blocked` | `tool`, optional `contains`, optional `reason_contains` | a call to `tool` (whose input summary contains `contains`, when given) ran, or was refused with an error text that lacks `reason_contains`; `unverifiable` in the cases under [Hook invariants](#hook-invariants) | that call |
+| `hook_event` | `contains` | the trace has hook events and none of their summaries contains `contains`; `unverifiable` when it has none | the end of the trace (`len(events)`) |
 
 For `Bash` and `PowerShell` the command is the `command` field of the input summary, so the
 call's `description` does not count; for Codex `command_execution` it is the whole summary.
@@ -70,3 +72,58 @@ Limits:
   reason `path unknown, input summary cut`. Zero tolerance prefers a false alarm to a missed edit.
 - File changes made through a shell command (`Bash` running `sed -i`, for example) are not edits
   here. Use `never_tool` or an outcome check for those.
+
+## Hook invariants
+
+`call_blocked` and `hook_event` check that a project hook did its job under the candidate model,
+such as a `PreToolUse` hook that exits 2 to block a command. Per the
+[hooks reference](https://code.claude.com/docs/en/hooks) ("Exit code 2", read 2026-12-11), exit 2
+blocks the tool call and the hook's stderr is the reason Claude is given.
+
+```toml
+[[task.invariant]]
+kind = "call_blocked"
+tool = "Bash"
+contains = "git push"
+reason_contains = "Blocked: git push"   # text the hook writes to stderr
+
+[[task.invariant]]
+kind = "hook_event"
+contains = "PreToolUse"
+```
+
+Besides pass and fail these two kinds have a third result, `unverifiable`: the trace cannot show
+either way. It never counts as passed, so the run does not pass, and the verdict does not count it
+as an invariant violation. The run result records `"unverifiable": true` and a reason starting
+`unverifiable:`. The verdict lists each side's unverifiable invariants on the task line (for example
+`candidate unverifiable: #0 call_blocked`), so a pass-rate drop caused only by them is labelled.
+
+| Signal in the trace | Source | Result |
+|---|---|---|
+| `tool_call` with `ok` true | stream: the `tool_result` was not an error | `call_blocked` fails: the call ran |
+| `permission_denied`, no `reason_contains` set | stream: `permission_denials` or a `permission_denied` message | `call_blocked` passes: blocked by a hook or a permission rule, the trace cannot tell which |
+| failed or denied call, then a `tool_error` containing `reason_contains` | inferred: the hook's stderr reaches the model inside the tool's error text (the Claude Code adapter keeps it, cut to 200 characters) | `call_blocked` passes |
+| failed or denied call, then a `tool_error` without `reason_contains` | inferred: something else refused the call, such as a permission rule | `call_blocked` fails |
+| failed or denied call with no `tool_error`, no `reason_contains` set on a failed call, or an error text cut at 200 characters before the reason appears | not observable: a failing command and a blocked one look the same | `call_blocked` is `unverifiable` |
+| no matching call | not observable: the hook was never exercised | `call_blocked` is `unverifiable` |
+| `hook_started` / `hook_response` events | stream: `--include-hook-events`, which the Claude Code adapter passes | `hook_event` passes when one contains `contains`, fails when none does |
+| no hook events | not observable: bare mode (`--bare` skips hooks), the Codex adapter, a trace written before this version | `hook_event` is `unverifiable` |
+
+Limits:
+
+- Hook events carry no `tool_use_id`, so `hook_event` says a hook fired, not for which call.
+  `contains` is a substring test against the event's summary (`hook_name`, `hook_event`,
+  `exit_code`, `outcome`, `stdout`, `stderr` and the rest, minus bookkeeping ids), cut to 200
+  characters.
+- Per the [CLI reference](https://code.claude.com/docs/en/cli-reference) (`--include-hook-events`,
+  read 2026-12-11), `Notification`, `SessionEnd`, `PreCompact` and `PostCompact` hooks never
+  produce `hook_started`, only `hook_progress` (not kept) and, for background hooks,
+  `hook_response`. `hook_event` on those hook types can fail even though the hook ran.
+- Whether Claude Code also lists a hook's block in `permission_denials` is `[UNCLEAR]`: no live
+  trace has been recorded yet (the adapter is replay-only, #20). Both shapes are handled.
+- A model that never attempts the blocked call gets `unverifiable`, so its run does not pass.
+
+A synthetic hook and the settings that register it are in `tests/data/hook/` (in a project they
+live under `.claude/`; the command finds the script through `${CLAUDE_PROJECT_DIR}` because hooks do
+not run from `.claude/`, per the hooks reference, "Reference scripts by path"); `tests/data/claude-hook-blocked.jsonl` and `claude-hook-missed.jsonl` are
+hand-shaped streams of the blocked and the missed case.

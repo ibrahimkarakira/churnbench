@@ -58,6 +58,7 @@ class Invariant:
     contains: str | None = None
     max: int | None = None
     path_globs: tuple[str, ...] = ()
+    reason_contains: str | None = None
 
 
 @dataclass(frozen=True)
@@ -112,8 +113,10 @@ INVARIANT_KEYS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "never_command": (("contains",), ()),
     "command_before_finish": (("contains",), ()),
     "never_edit_containing": (("contains",), ()),
+    "call_blocked": (("tool",), ("contains", "reason_contains")),
+    "hook_event": (("contains",), ()),
 }
-_INVARIANT_FIELDS = ("path_glob", "tool", "contains", "max", "path_globs")
+_INVARIANT_FIELDS = ("path_glob", "tool", "contains", "max", "path_globs", "reason_contains")
 CHECK_KINDS = ("command",)
 ADAPTER_MODES = ("project", "bare")
 SIDES = ("baseline", "candidate")
@@ -333,6 +336,7 @@ def _invariant(r: _Reader, raw: dict[str, Any], where: str) -> Invariant:
         contains=r.get(raw, where, "contains", str),
         max=limit,
         path_globs=tuple(globs),
+        reason_contains=r.get(raw, where, "reason_contains", str),
     )
 
 

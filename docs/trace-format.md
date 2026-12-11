@@ -34,7 +34,7 @@ Every event has a `kind`; the other fields depend on it.
 | `tool_call` | `name` (string), `input_summary` (string), `ok` (boolean) | The agent called a tool. `ok` is false when the call reported an error. |
 | `assistant_text` | `text` (string) | Text the agent wrote between tool calls. |
 | `permission_denied` | `tool` (string), `input_summary` (string) | A tool call was refused by the permission system. |
-| `other` | `name` (string), `input_summary` (string) | Something the CLI reported that has no kind above (a Codex `todo_list` item, for example), kept rather than dropped. Checks and diffs ignore it. |
+| `other` | `name` (string), `input_summary` (string) | Something the CLI reported that has no kind above (a Codex `todo_list` item, for example), kept rather than dropped. Checks and diffs ignore it, except the [hook invariants](invariants.md#hook-invariants), which read `tool_error`, `hook_started` and `hook_response`. |
 
 `input_summary` is the tool input as compact JSON with sorted keys, except that `file_path` and
 `notebook_path` come first so a cut never drops an edit's path (a plain string input is kept as
@@ -58,10 +58,14 @@ such as "ran pytest before finishing"; it is not a full record of the input.
     a denial whose call never appeared in the stream is added at the end.
   - `text` blocks give `assistant_text`; `thinking` blocks are dropped; other block types are
     kept as `other`.
+  - A failed or denied call (`is_error` true) is followed by an `other` event named `tool_error`
+    holding the `tool_result` text, cut to 200 characters. `hook_started` and `hook_response`
+    system messages are kept, in stream order, as `other` events of that name, their fields
+    minus `type`, `subtype`, `uuid`, `session_id` and `hook_id`.
   - A result with `is_error` true or a subtype other than `success` (`error_max_turns`, for
     example), or no result message, makes the run an error result.
-  - Command line: `claude -p <prompt> --output-format stream-json --verbose --model <model>
-    [--permission-mode <mode>] [--allowedTools <tool>...] --max-turns 30
+  - Command line: `claude -p <prompt> --output-format stream-json --verbose
+    --include-hook-events --model <model> [--permission-mode <mode>] [--allowedTools <tool>...] --max-turns 30
     --no-session-persistence`, plus `--bare` in bare mode. The prompt comes right after `-p`
     because `--allowedTools` takes several values; a prompt starting with `-` is refused.
 

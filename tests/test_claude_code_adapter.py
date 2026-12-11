@@ -33,7 +33,7 @@ def _result(**extra) -> dict:
 def test_golden_args_project_mode():
     assert build_args(TASK, OPTS, "model-a", max_turns=12) == [
         "claude", "-p", TASK.prompt, "--output-format", "stream-json", "--verbose",
-        "--model", "model-a", "--permission-mode", "dontAsk",
+        "--include-hook-events", "--model", "model-a", "--permission-mode", "dontAsk",
         "--allowedTools", "Read", "Bash(python -m pytest *)",
         "--max-turns", "12", "--no-session-persistence",
     ]  # fmt: skip
@@ -57,10 +57,13 @@ def test_sample_maps_to_trace():
     assert trace.events == (
         AssistantText("I will run the tests first."),
         ToolCall("Bash", '{"command":"python -m pytest -q"}', False),
+        Other("tool_error", "1 failed"),  # a failed or denied call's error text follows it
         ToolCall("Edit", '{"file_path":"ledger.py","new_string":"b","old_string":"a"}', True),
         PermissionDenied("Bash", '{"command":"rm -rf vendor"}'),
+        Other("tool_error", "Permission to use Bash has been denied."),
         # Denied on the hook path: only the result's permission_denials list records it.
         PermissionDenied("Write", '{"file_path":"vendor/money.py","content":"x"}'),
+        Other("tool_error", "Blocked by hook"),
         ToolCall("Bash", '{"command":"python -m pytest -q"}', True),
         AssistantText("Added the fee rule; tests pass."),
     )
