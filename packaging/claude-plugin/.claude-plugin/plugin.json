@@ -1,0 +1,13 @@
+{
+  "name": "churnbench",
+  "version": "0.1.0",
+  "description": "Guides churnbench runs: re-run coding-agent tasks across two model versions and read the PASS / REGRESSION / INCONCLUSIVE verdict.",
+  "author": {
+    "name": "Ibrahim Karakira",
+    "url": "https://github.com/ibrahimkarakira"
+  },
+  "homepage": "https://github.com/ibrahimkarakira/churnbench",
+  "repository": "https://github.com/ibrahimkarakira/churnbench",
+  "license": "Apache-2.0",
+  "keywords": ["model-upgrade", "agent-eval", "regression", "claude-code"]
+}
