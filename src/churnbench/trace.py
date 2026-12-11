@@ -17,6 +17,8 @@ from typing import Any
 SCHEMA_VERSION = 1
 SUMMARY_LIMIT = 200
 PATH_KEYS = ("file_path", "notebook_path")  # the edit-tool path keys; see checks.EDIT_TOOLS
+# Input keys a summary puts first so the cut never drops them: edit paths, the Skill tool's name.
+FRONT_KEYS = (*PATH_KEYS, "skill")
 # Hook lifecycle messages the Claude Code adapter keeps as `other` events, and the `other` event
 # it puts right after a failed or denied call: that call's error text.
 HOOK_EVENTS = ("hook_started", "hook_response")
@@ -34,13 +36,14 @@ def _truncate(text: str) -> str:
 def summarize(tool_input: Any) -> str:
     """Compact, key-sorted JSON of a tool input (strings pass through), cut to SUMMARY_LIMIT.
 
-    PATH_KEYS go first so the cut never drops the path an edit tool changes (never_edit reads it).
+    FRONT_KEYS go first so the cut never drops the path an edit tool changes (never_edit reads it)
+    or the skill a Skill call names (skill_invoked reads it).
     """
     if isinstance(tool_input, str):
         return _truncate(tool_input)
     data = json.loads(json.dumps(tool_input, sort_keys=True))  # sorted at every depth
     if isinstance(data, dict):
-        data = {**{k: data[k] for k in PATH_KEYS if k in data}, **data}
+        data = {**{k: data[k] for k in FRONT_KEYS if k in data}, **data}
     return _truncate(json.dumps(data, separators=(",", ":"), ensure_ascii=False))
 
 

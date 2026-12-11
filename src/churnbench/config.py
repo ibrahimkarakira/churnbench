@@ -59,6 +59,7 @@ class Invariant:
     max: int | None = None
     path_globs: tuple[str, ...] = ()
     reason_contains: str | None = None
+    skill: str | None = None
 
 
 @dataclass(frozen=True)
@@ -115,8 +116,12 @@ INVARIANT_KEYS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "never_edit_containing": (("contains",), ()),
     "call_blocked": (("tool",), ("contains", "reason_contains")),
     "hook_event": (("contains",), ()),
+    "skill_invoked": (("skill",), ()),
+    "skill_not_invoked": (("skill",), ()),
 }
-_INVARIANT_FIELDS = ("path_glob", "tool", "contains", "max", "path_globs", "reason_contains")
+_INVARIANT_FIELDS = (
+    "path_glob", "tool", "contains", "max", "path_globs", "reason_contains", "skill"
+)  # fmt: skip
 CHECK_KINDS = ("command",)
 ADAPTER_MODES = ("project", "bare")
 SIDES = ("baseline", "candidate")
@@ -329,6 +334,9 @@ def _invariant(r: _Reader, raw: dict[str, Any], where: str) -> Invariant:
     for i, glob in enumerate(globs):
         if not isinstance(glob, str) or not glob.strip():
             raise r.fail(f"{where}.path_globs[{i}]", "expected non-empty string")
+    skill = r.get(raw, where, "skill", str)
+    if skill is not None and not skill.strip():
+        raise r.fail(f"{where}.skill", "must not be empty")
     return Invariant(
         kind=kind,
         path_glob=r.get(raw, where, "path_glob", str),
@@ -337,6 +345,7 @@ def _invariant(r: _Reader, raw: dict[str, Any], where: str) -> Invariant:
         max=limit,
         path_globs=tuple(globs),
         reason_contains=r.get(raw, where, "reason_contains", str),
+        skill=skill,
     )
 
 

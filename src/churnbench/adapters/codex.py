@@ -123,6 +123,8 @@ def parse_exec_jsonl(text: str, model: str, tool_version: str) -> Trace:
 
 
 class CodexAdapter:
+    observes_skills = False  # `codex exec --json` has no item for using a skill
+
     def __init__(self, sandbox: str = "workspace-write", executable: str = "codex") -> None:
         build_args("", "", sandbox)  # validates the sandbox mode now, not at the first run
         self.sandbox = sandbox

@@ -30,6 +30,8 @@ config is loaded. The predicates live in `src/churnbench/checks.py` (registry `I
 | `never_edit_containing` | `contains` | an edit call whose input summary contains `contains` occurs (a Codex `file_change` summary holds only path and kind, never content, so content markers cannot match there) | the first such call |
 | `call_blocked` | `tool`, optional `contains`, optional `reason_contains` | a call to `tool` (whose input summary contains `contains`, when given) ran, or was refused with an error text that lacks `reason_contains`; `unverifiable` in the cases under [Hook invariants](#hook-invariants) | that call |
 | `hook_event` | `contains` | the trace has hook events and none of their summaries contains `contains`; `unverifiable` when it has none | the end of the trace (`len(events)`) |
+| `skill_invoked` | `skill` | no `Skill` call names `skill` exactly; `unverifiable` in the cases under [Skill invariants](#skill-invariants) | the end of the trace (`len(events)`) |
+| `skill_not_invoked` | `skill` | a `Skill` call names `skill` exactly; `unverifiable` in the cases under [Skill invariants](#skill-invariants) | the first such call |
 
 For `Bash` and `PowerShell` the command is the `command` field of the input summary, so the
 call's `description` does not count; for Codex `command_execution` it is the whole summary.
@@ -127,3 +129,50 @@ A synthetic hook and the settings that register it are in `tests/data/hook/` (in
 live under `.claude/`; the command finds the script through `${CLAUDE_PROJECT_DIR}` because hooks do
 not run from `.claude/`, per the hooks reference, "Reference scripts by path"); `tests/data/claude-hook-blocked.jsonl` and `claude-hook-missed.jsonl` are
 hand-shaped streams of the blocked and the missed case.
+
+## Skill invariants
+
+A skill that stops triggering after a model change is a quiet regression: the task may still
+pass while the project's own instructions were skipped. `skill_invoked` and `skill_not_invoked`
+check whether the model used a skill under test.
+
+```toml
+[[task.invariant]]
+kind = "skill_invoked"
+skill = "fee-rules"            # the skill's name: its directory, or `name` in SKILL.md
+
+[[task.invariant]]
+kind = "skill_not_invoked"
+skill = "release-notes"
+```
+
+Claude Code uses a skill through its `Skill` tool, whose input names the skill in `skill`, per the
+"skill-fired" grader in [plugin evals](https://code.claude.com/docs/en/plugin-evals) (read
+2026-12-11). A plugin skill is named `plugin-name:skill-name` there. The name is compared exactly
+and case-sensitively, so `fee-rules` does not match `ledger:fee-rules` or `Fee-Rules`; write the
+form the trace shows. A `Skill` call counts whether it succeeded or not; a denied one never ran
+and does not count.
+
+| Adapter | Skill use in the trace | Result |
+|---|---|---|
+| Claude Code | `tool_call` named `Skill`; the summary puts `skill` first so a long `args` never cuts it | pass or fail |
+| mock (replay) | whatever the recorded trace holds, read as for Claude Code | pass or fail |
+| Codex | none: `codex exec --json` has no item for using a skill (the adapter sets `observes_skills = False`) | `unverifiable` |
+
+Both kinds are also `unverifiable` when a `Skill` call's summary lacks the skill name (an adapter
+that wrote the summary another way) and no exact match decides the result. As with the hook
+invariants, `unverifiable` never passes and is not a violation.
+
+Limits:
+
+- A skill the user types as `/name` in the prompt, or one preloaded into a subagent, may reach the
+  model without a `Skill` call; whether such a load shows up in the stream is `[UNCLEAR]` until a
+  live trace is recorded (the adapter is replay-only, #20).
+- Per the [skills reference](https://code.claude.com/docs/en/skills) (`disable-model-invocation`,
+  read 2026-12-11), Claude Code blocks the model's call to a skill whose `disable-model-invocation`
+  is `true` unless the message contains `/skill-name` as a separate word. A task prompt without that
+  word makes `skill_invoked` on such a skill fail, whatever the model does.
+
+A synthetic skill is in `tests/data/skill/fee-rules/SKILL.md` (in a project it lives under
+`.claude/skills/`); `tests/data/claude-skill-invoked.jsonl` is a hand-shaped stream of a run that
+used it.
