@@ -42,6 +42,9 @@ class SideTally:
     passes: int
     errors: int
     violated: frozenset[tuple[int, str]]  # (position, kind) of invariants failed in any ok run
+    # (position, kind) of invariants unverifiable in any ok run: not a violation, but the run
+    # cannot pass, so a pass-rate drop may come from these alone (render names them)
+    unverifiable: frozenset[tuple[int, str]] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -55,6 +58,8 @@ class TaskVerdict:
     candidate_passes: int
     candidate_errors: int
     p_value: float  # Holm-adjusted
+    baseline_unverifiable: frozenset[tuple[int, str]] = frozenset()
+    candidate_unverifiable: frozenset[tuple[int, str]] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -92,17 +97,18 @@ def _load(path: Path) -> dict[str, Any]:
 
 def _tally(results: list[dict[str, Any]]) -> SideTally:
     ok = [r for r in results if r["status"] == "ok"]
-    violated = {
-        (i, inv.get("kind", "?"))
+    failed = [
+        (i, inv.get("kind", "?"), inv.get("unverifiable") is True)
         for r in ok
         for i, inv in enumerate(r.get("invariants") or [])
         if not inv.get("passed", False)
-    }
+    ]
     return SideTally(
         runs=len(ok),
         passes=sum(r.get("passed") is True for r in ok),
         errors=len(results) - len(ok),
-        violated=frozenset(violated),
+        violated=frozenset((i, kind) for i, kind, unv in failed if not unv),
+        unverifiable=frozenset((i, kind) for i, kind, unv in failed if unv),
     )
 
 
@@ -151,11 +157,29 @@ def compare(baseline: Path, candidate: Path, thresholds: Verdict) -> CompareResu
     for name, (b, c), p in zip(names, pairs, holm(raw), strict=True):
         verdict, reason = _decide(b, c, p, thresholds)
         tasks.append(
-            TaskVerdict(name, verdict, reason, b.runs, b.passes, c.runs, c.passes, c.errors, p)
+            TaskVerdict(
+                name,
+                verdict,
+                reason,
+                b.runs,
+                b.passes,
+                c.runs,
+                c.passes,
+                c.errors,
+                p,
+                b.unverifiable,
+                c.unverifiable,
+            )
         )
     found = {t.verdict for t in tasks}
     overall = REGRESSION if REGRESSION in found else INCONCLUSIVE if INCONCLUSIVE in found else PASS
     return CompareResult(overall, tuple(tasks), thresholds)
+
+
+def _unverifiable(side: str, found: frozenset[tuple[int, str]]) -> str:
+    if not found:
+        return ""
+    return f", {side} unverifiable: " + ", ".join(f"#{i} {kind}" for i, kind in sorted(found))
 
 
 def render(result: CompareResult) -> str:
@@ -168,6 +192,8 @@ def render(result: CompareResult) -> str:
             f"{task.task}: {task.verdict}{why} baseline {task.baseline_passes}/{task.baseline_runs}"
             f" candidate {task.candidate_passes}/{task.candidate_runs}{errors}"
             f" p={task.p_value:.4g}"
+            + _unverifiable("baseline", task.baseline_unverifiable)
+            + _unverifiable("candidate", task.candidate_unverifiable)
         )
     lines.append(f"VERDICT: {result.verdict} (exit {result.exit_code})")
     return "\n".join(lines)

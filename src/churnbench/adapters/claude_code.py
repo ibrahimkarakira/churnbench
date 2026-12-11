@@ -15,6 +15,8 @@ from typing import Any
 
 from churnbench.config import ADAPTER_MODES, AdapterOptions, Task
 from churnbench.trace import (
+    HOOK_EVENTS,
+    TOOL_ERROR,
     AssistantText,
     Event,
     Other,
@@ -28,6 +30,18 @@ from churnbench.trace import (
 # more. The CLI itself has no limit by default.
 DEFAULT_MAX_TURNS = 30
 _SKIP_BLOCKS = ("thinking", "redacted_thinking")  # reasoning: not an action, not an answer
+# Keys dropped from a kept hook message (SDKHookStartedMessage, SDKHookResponseMessage).
+# ponytail: hook_progress is not kept; keep it when Notification or SessionEnd hooks need checks.
+_HOOK_DROP = ("type", "subtype", "uuid", "session_id", "hook_id")
+
+
+def _result_text(content: Any) -> str:
+    """A tool_result's content as text: a string, or the text blocks of a block list."""
+    if isinstance(content, str):
+        return content
+    blocks = content if isinstance(content, list) else []
+    texts = [b.get("text", "") for b in blocks if isinstance(b, dict) and b.get("type") == "text"]
+    return "\n".join(map(str, texts))
 
 
 class ClaudeCodeError(RuntimeError):
@@ -49,7 +63,7 @@ def build_args(
     if task.prompt.startswith("-"):
         raise ValueError(f"task {task.id!r}: a prompt starting with '-' would be read as a flag")
     args = [executable, "-p", task.prompt, "--output-format", "stream-json", "--verbose",
-            "--model", model]  # fmt: skip
+            "--include-hook-events", "--model", model]  # fmt: skip
     if cfg.permission_mode:
         args += ["--permission-mode", cfg.permission_mode]
     if cfg.allowed_tools:
@@ -86,11 +100,14 @@ def parse_stream_json(text: str, model: str) -> Trace:
     A `tool_use` block becomes a `tool_call` whose `ok` comes from its `tool_result` block's
     `is_error` (no result at all counts as failed). A call listed in the result message's
     `permission_denials` (authoritative) or in a streamed `permission_denied` system message
-    (best-effort) becomes `permission_denied` instead. An error result, or no result, raises.
+    (best-effort) becomes `permission_denied` instead. A failed or denied call is followed by a
+    TOOL_ERROR `other` event with its result text; `hook_started`/`hook_response` messages are kept
+    as `other` events. An error result, or no result, raises.
     """
     slots: list[Event | str] = []  # a str is a tool_use id, resolved once the stream is read
     uses: dict[str, tuple[str, str]] = {}  # id -> (name, input summary)
     errors: dict[str, bool] = {}  # id -> is_error of its tool_result
+    texts: dict[str, str] = {}  # id -> text of its tool_result
     denied: set[str] = set()
     version = "unknown"
     result = None
@@ -103,6 +120,9 @@ def parse_stream_json(text: str, model: str) -> Trace:
             version = str(message.get("claude_code_version") or "unknown")
         elif kind == "system" and subtype == "permission_denied":
             denied.add(str(message.get("tool_use_id")))
+        elif kind == "system" and subtype in HOOK_EVENTS:
+            rest = {k: v for k, v in message.items() if k not in _HOOK_DROP}
+            slots.append(Other(subtype, summarize(rest)))
         elif kind == "assistant":
             for block in _blocks(message, number):
                 btype = str(block.get("type"))
@@ -118,7 +138,9 @@ def parse_stream_json(text: str, model: str) -> Trace:
         elif kind == "user":
             for block in _blocks(message, number):
                 if block.get("type") == "tool_result":
-                    errors[str(block.get("tool_use_id"))] = block.get("is_error") is True
+                    use_id = str(block.get("tool_use_id"))
+                    errors[use_id] = block.get("is_error") is True
+                    texts[use_id] = _result_text(block.get("content"))
         elif kind == "result":
             result = message
         # stream_event, other system subtypes and newer message types carry no events.
@@ -145,6 +167,8 @@ def parse_stream_json(text: str, model: str) -> Trace:
             events.append(PermissionDenied(name, summary))
         else:
             events.append(ToolCall(name, summary, slot in errors and not errors[slot]))
+        if errors.get(slot):  # the error text, for call_blocked to match a hook's reason
+            events.append(Other(TOOL_ERROR, texts[slot]))
     cost, turns = result.get("total_cost_usd"), result.get("num_turns", 0)
     if type(turns) is not int or turns < 0:
         raise ClaudeCodeError(f"result: num_turns must be an integer >= 0, got {turns!r}")
